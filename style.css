@@ -152,6 +152,70 @@ mark{background:var(--mark);color:inherit;padding:0 1px}
 .mplink{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;color:var(--green-ink)}
 .mplink:hover{text-decoration:underline}
 .mplink:focus-visible{outline:2px solid var(--focus)}
+
+.maplink{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.maplink a{color:var(--green-ink)}
+/* question map */
+.mappage .mast .byline a{color:var(--green-ink)}
+.mapctl{padding:18px 0 6px}
+.viewtabs{display:flex;flex-wrap:wrap;gap:0;margin-bottom:14px;border:2px solid var(--ink);width:max-content;max-width:100%}
+.viewtabs button{all:unset;cursor:pointer;padding:10px 16px;font:600 15px var(--sans);border-right:1px solid var(--ink);background:var(--card);color:var(--ink)}
+.viewtabs button:last-child{border-right:0}
+.viewtabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+.viewtabs button:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.viewnote{font:italic 16px/1.5 var(--serif);color:var(--mute);margin:4px 0 8px;max-width:46em}
+.maplayout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:28px;margin:10px 0 24px;align-items:start}
+.mapfig{margin:0;min-width:0}
+.mapbox{position:relative;background:var(--card);border:1px solid var(--line)}
+#map{width:100%;height:auto;max-height:82vh;display:block}
+#tip{position:absolute;z-index:5;background:var(--ink);color:var(--paper);padding:6px 10px;font-size:13px;line-height:1.35;max-width:220px;pointer-events:none;border-radius:2px}
+#tip b{display:block}
+.mapbtns{display:flex;gap:6px;margin:8px 0}
+.mapbtns button{min-width:38px;font-size:18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink);margin-top:6px}
+.lg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:1px solid var(--line)}
+.st{stroke:var(--paper);stroke-width:.9;cursor:pointer}
+.st:hover{stroke:var(--ink);stroke-width:1.8}
+.st:focus-visible,.mk:focus-visible{outline:2px solid var(--focus)}
+.st.sel,.mk.sel{stroke:var(--ink);stroke-width:2.8}
+.st.oneMP{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:5 3}
+.pc{stroke:var(--paper);stroke-width:.3;cursor:pointer}
+.pc:hover{stroke:var(--ink);stroke-width:1}
+.pc.sel{stroke:var(--ink);stroke-width:1.8}
+.outline{fill:none;stroke:var(--mute);stroke-width:.8;opacity:.8}
+.mk{stroke:var(--ink);stroke-width:1;cursor:pointer}
+.panel{border-top:3px double var(--rule);padding-top:12px;min-width:0}
+.panel h2{margin:0 0 4px;padding:0;border:0;font-size:28px}
+.panel h3{margin:16px 0 6px;font:italic 700 15px var(--serif);color:var(--green-ink)}
+.panel .big{font:700 30px/1.1 var(--serif);margin:0 0 4px}
+.panel p{margin:0 0 6px}
+.panel .sub{font-size:14px}
+.pb{list-style:none;margin:0;padding:0}
+.pb li{display:grid;grid-template-columns:minmax(0,10.5em) minmax(40px,1fr) 3.6em 3em;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.pb .bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pb .bt{height:9px;background:var(--chip)}
+.pb .bt i{display:block;height:100%;background:var(--green)}
+.pb .bv,.pb .bq{text-align:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+.hab,.mps{margin:0;padding-left:18px;font-size:14.5px}
+.hab li,.mps li{margin:3px 0}
+.spark{width:100%;max-width:300px;height:auto;display:block}
+.ranked{margin:10px 0 24px}
+.ranked h2{margin-top:30px}
+.tscroll{overflow-x:auto}
+.rk{border-collapse:collapse;width:100%;font-size:14.5px}
+.rk th,.rk td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
+.rk thead th{font-weight:700;border-bottom:2px solid var(--ink);white-space:nowrap}
+.rk tbody th{font-weight:600}
+.rk .num{text-align:right;font-variant-numeric:tabular-nums}
+.rk tbody tr{cursor:pointer}
+.rk tbody tr:hover,.rk tbody tr.sel{background:var(--chip)}
+.rk tr:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.grp{margin:0 0 18px}
+.grp h3{margin:0 0 4px;font:700 19px var(--serif)}
+.grp .sw{display:inline-block;width:16px;height:16px;margin-right:8px;vertical-align:-2px;border:1px solid var(--line)}
+.grp .gs{margin:0 0 4px;font-size:15px}
+.mapabout{margin-top:30px}
+@media (max-width:860px){.maplayout{grid-template-columns:1fr;gap:18px}.viewtabs button{padding:9px 11px;font-size:14px}}
 [hidden]{display:none!important}
 .summary.two{grid-template-columns:1.6fr 1fr}
 @media (max-width:860px){.summary,.summary.two{grid-template-columns:1fr;gap:18px}}
