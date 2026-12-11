@@ -1,0 +1,31 @@
+# Weekly check of the two upstream archives on Hugging Face. If either has a newer revision than the one this site was built from
+# (recorded in upstream_state.json), open an issue so the data can be rebuilt. It never changes the site itself.
+name: Upstream data check
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare revisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for key in LS RS; do
+            repo=$(jq -r ".${key}.repo" upstream_state.json)
+            built=$(jq -r ".${key}.sha" upstream_state.json)
+            now=$(curl -fsS "https://huggingface.co/api/datasets/${repo}" | jq -r '.sha')
+            echo "${key} ${repo}: built from ${built:0:8}, upstream ${now:0:8}"
+            if [ -n "$now" ] && [ "$now" != "null" ] && [ "$now" != "$built" ]; then
+              title="Upstream data changed: ${repo} (${now:0:8})"
+              if [ -z "$(gh issue list --state open --search "\"${title}\" in:title" --json number --jq '.[0].number')" ]; then
+                gh issue create --title "$title" --body "The archive ${repo} has a newer revision (${now}) than the one this site was built from (${built}). Rebuild with code/P13_refresh.py run, review, then deploy."
+              fi
+            fi
+          done
