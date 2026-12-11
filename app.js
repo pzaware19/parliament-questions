@@ -127,7 +127,7 @@ const SECTORS = [
 ];
 function renderLanding() {
   const M = S.meta, yrs = M.ministries.flatMap(m => [m.first, m.last]);
-  $('stats').textContent = `${HOUSES[S.house].name}: ${fmt(M.total)} questions to ${M.ministries.length} ministries, from ${MON[+String(Math.min(...yrs)).slice(4, 6) - 1]} ${String(Math.min(...yrs)).slice(0, 4)} to ${MON[+String(Math.max(...yrs)).slice(4, 6) - 1]} ${String(Math.max(...yrs)).slice(0, 4)}, each with the minister's answer. ${M.schemes.filter(s => s.count >= 5).length} schemes and issues are tagged so you can follow them across ministries.`;
+  $('stats').textContent = `${HOUSES[S.house].name}: ${fmt(M.total)} questions to ${M.ministries.length} ministries, from ${MON[+String(Math.min(...yrs)).slice(4, 6) - 1]} ${String(Math.min(...yrs)).slice(0, 4)} to the latest record (${MON[+String(Math.max(...yrs)).slice(4, 6) - 1]} ${String(Math.max(...yrs)).slice(0, 4)}), each with the minister's answer. ${M.schemes.filter(s => s.count >= 5).length} schemes and issues are tagged so you can follow them across ministries.`;
   const wt = M.withtext, note = $('housenote'); note.textContent = (wt && wt < 0.95 * M.total) ? `About ${Math.round(100 * (1 - wt / M.total))}% of these ${fmt(M.total)} questions (mostly from 2012 to 2020) have no question or answer text in the source data. They are still listed with their subject, asker, ministry and date, so you can find and count them, but there is nothing to read inside. Party is shown only where the asker could be matched to a member list (Rajya Sabha members elected from 2014).` : ''; note.hidden = !note.textContent;
   const ex = ['PMAY Maharashtra', 'farmer suicides', 'unemployment', 'metro Pune', 'Ayushman Bharat Kerala', 'rural roads Bihar'], tr = $('try');
   tr.replaceChildren('Try: ', ...ex.flatMap((t, i) => [el('button', { type: 'button', onclick: () => { $('q').value = t; S.ref = ''; run(); } }, t), i < ex.length - 1 ? ', ' : '']));
@@ -367,7 +367,7 @@ function listState(state) {
 /* ---------- init ---------- */
 function chrome() {   // house-specific page text and controls
   const M = S.meta, yrs = M.ministries.flatMap(m => [m.first, m.last]), f = Math.min(...yrs), l = Math.max(...yrs);
-  const when = `${MON[+String(f).slice(4, 6) - 1]} ${String(f).slice(0, 4)} to ${MON[+String(l).slice(4, 6) - 1]} ${String(l).slice(0, 4)}`;
+  const when = `${MON[+String(f).slice(4, 6) - 1]} ${String(f).slice(0, 4)} to the latest record (${MON[+String(l).slice(4, 6) - 1]} ${String(l).slice(0, 4)})`;
   $('dateline-l').textContent = S.house === 'ls' ? `Lok Sabha · 16th to 18th · ${when}` : `Rajya Sabha · ${when}`;
   $('lok').closest('label').hidden = S.house === 'rs';
   for (const h of Object.keys(HOUSES)) $('hs-' + h).setAttribute('aria-selected', String(h === S.house));
