@@ -2,9 +2,9 @@
 (() => {
 const $ = id => document.getElementById(id);
 const PAGE = 50, CH = 200;
-const HOUSES = { ls: { name: 'Lok Sabha', base: 'data' }, rs: { name: 'Rajya Sabha', base: 'data/rs' } };
+const HOUSES = { ls: { name: 'Lok Sabha', base: 'data', mpBase: 'data/mp/ls' }, rs: { name: 'Rajya Sabha', base: 'data/rs', mpBase: 'data/mp/rs' } };
 for (const h of Object.values(HOUSES)) Object.assign(h, { meta: null, loaded: {}, qcache: {}, ministryName: {} });
-const S = { house: 'ls', schemeName: {}, shown: [], page: 0, ref: '', toks: [],
+const S = { house: 'ls', schemeName: {}, shown: [], page: 0, ref: '', toks: [], mp: '', mpRows: {}, dir: { ls: [], rs: [] },
   get H() { return HOUSES[this.house]; }, get meta() { return this.H.meta; }, get loaded() { return this.H.loaded; }, get qcache() { return this.H.qcache; }, get ministryName() { return this.H.ministryName; } };
 const FIELDS = ['q', 'ministry', 'scheme', 'lok', 'year', 'type', 'party', 'sort'];
 const LABEL = { ministry: 'Ministry', scheme: 'Scheme', lok: 'Lok Sabha', year: 'Year', type: 'Type', party: 'Party' };
@@ -43,10 +43,19 @@ async function loadMinistry(slug) {
   if (S.loaded[slug]) return;
   const rows = await getJSON(`${S.H.base}/idx/${slug}.json.gz`);
   S.loaded[slug] = rows.map((r, p) => {
-    const o = { h: r[0], lok: r[1], sess: r[2], type: r[3], date: r[4], subject: r[5], asker: r[6], party: r[7], tags: r[8], qno: r[9], prev: r[10], kw: r[11] || '', m: slug, p };
+    const o = { h: r[0], lok: r[1], sess: r[2], type: r[3], date: r[4], subject: r[5], asker: r[6], party: r[7], tags: r[8], qno: r[9], prev: r[10], kw: r[11] || '', mp: r[12] || [], m: slug, p };
     o.s = (o.subject + ' ' + o.asker + ' ' + o.party + ' ' + o.prev + ' ' + o.kw + ' ' + o.tags.map(t => S.schemeName[t]).join(' ') + ' ' + S.ministryName[slug]).toLowerCase();
     return o;
   });
+}
+async function loadMP(id) {   // one small file per MP: all the questions this member asked, alone or with others
+  const key = S.house + ':' + id; if (S.mpRows[key]) return S.mpRows[key];
+  const rows = await getJSON(`${S.H.mpBase}/m/${id}.json.gz`);
+  S.mpRows[key] = rows.map(r => {
+    const o = { h: S.house === 'ls' ? 'LS' : 'RS', lok: r[0], sess: r[1], type: r[2], date: r[3], subject: r[4], asker: r[5], party: r[6], tags: r[7], qno: r[8], prev: r[9], mp: r[10], m: r[11], p: r[12], kw: '' };
+    o.s = (o.subject + ' ' + o.asker + ' ' + o.party + ' ' + o.prev + ' ' + o.tags.map(t => S.schemeName[t]).join(' ') + ' ' + S.ministryName[o.m]).toLowerCase(); return o;
+  });
+  return S.mpRows[key];
 }
 async function ensureLoaded(slugs) {
   const todo = slugs.filter(s => !S.loaded[s]); let done = 0;
@@ -63,11 +72,12 @@ function writeHash() {
   const s = readControls(), p = new URLSearchParams();
   for (const f of FIELDS) if (s[f] && !(f === 'sort' && s[f] === 'new')) p.set(f, s[f]);
   if (S.ref) p.set('ref', S.ref);
+  if (S.mp) p.set('mp', S.mp);
   if (S.house !== 'ls') p.set('house', S.house);
   history.replaceState(null, '', p.toString() ? '#' + p.toString() : location.pathname + location.search);
 }
-function applyHash() { const p = new URLSearchParams(location.hash.slice(1)); if (p.get('house') && HOUSES[p.get('house')]) S.house = p.get('house'); for (const f of FIELDS) if (p.has(f)) $(f).value = p.get(f); S.ref = p.get('ref') || ''; }
-const hasFilter = s => FIELDS.some(f => f !== 'sort' && s[f]) || S.ref;
+function applyHash() { const p = new URLSearchParams(location.hash.slice(1)); if (p.get('house') && HOUSES[p.get('house')]) S.house = p.get('house'); for (const f of FIELDS) if (p.has(f)) $(f).value = p.get(f); S.ref = p.get('ref') || ''; S.mp = p.get('mp') || ''; }
+const hasFilter = s => FIELDS.some(f => f !== 'sort' && s[f]) || S.ref || S.mp;
 
 /* ---------- controls ---------- */
 function fillMinistries() {
@@ -101,8 +111,9 @@ function renderActive(s) {
   for (const f of ['ministry', 'scheme', 'lok', 'year', 'type', 'party']) if (s[f]) items.push(el('button', { type: 'button', title: 'Remove this filter', onclick: () => { $(f).value = ''; if (f === 'ministry') fillSchemes(); S.ref = ''; run(); } }, `${LABEL[f]}: ${nameOf[f](s[f])}`));
   if (s.q) items.push(el('button', { type: 'button', title: 'Clear search', onclick: () => { $('q').value = ''; S.ref = ''; run(); } }, `Search: ${s.q}`));
   if (S.ref) items.push(el('button', { type: 'button', title: 'Show all questions again', onclick: () => { S.ref = ''; run(); } }, 'Single question'));
+  if (S.mp) items.push(el('button', { type: 'button', title: 'Back to all members', onclick: () => { S.mp = ''; S.ref = ''; run(); } }, `MP: ${(mpEntry() || {}).n || S.mp}`));
   box.replaceChildren(...items);
-  const n = items.length - (s.q ? 1 : 0) - (S.ref ? 1 : 0); $('fcount').textContent = n ? `(${n} active)` : '';
+  const n = items.length - (s.q ? 1 : 0) - (S.ref ? 1 : 0) - (S.mp ? 1 : 0); $('fcount').textContent = n ? `(${n} active)` : '';
 }
 
 /* ---------- landing ---------- */
@@ -128,6 +139,7 @@ function renderLanding() {
     return el('section', { class: 'sector' }, el('h3', { text: name }), el('ul', { class: 'toc' }, ms.map(m => el('li', {}, el('button', { type: 'button', onclick: () => { $('ministry').value = m.slug; fillSchemes(); S.ref = ''; run(); window.scrollTo({ top: 0 }); } },
       el('span', { class: 'name', text: m.name }), el('span', { class: 'dots' }), el('span', { class: 'n', text: fmt(m.count) }))))));
   }).filter(Boolean));
+  renderMPBrowse();
 }
 
 /* ---------- filtering ---------- */
@@ -137,13 +149,14 @@ async function run(resetPage = true) {
   renderActive(s);
   const landing = !hasFilter(s);
   $('landing').hidden = !landing;
-  if (landing) { $('summary').hidden = true; $('results').replaceChildren(); $('pager').replaceChildren(); $('status').replaceChildren(el('span', {}, 'Pick a ministry, a scheme, or type a search to begin.')); S.shown = []; writeHash(); return; }
+  if (landing) { $('mpcard').hidden = true; $('summary').hidden = true; $('results').replaceChildren(); $('pager').replaceChildren(); $('status').replaceChildren(el('span', {}, 'Pick a ministry, a scheme, or type a search to begin.')); S.shown = []; writeHash(); return; }
   const sch = s.scheme === '' ? null : +s.scheme;
-  const slugs = s.ministry ? [s.ministry] : S.meta.ministries.filter(m => sch === null || (m.tagids || []).includes(sch)).map(m => m.slug);
+  const slugs = S.mp ? [] : s.ministry ? [s.ministry] : S.meta.ministries.filter(m => sch === null || (m.tagids || []).includes(sch)).map(m => m.slug);
+  if (S.mp) { try { await loadMP(S.mp); } catch (e) { if (id === runId) { $('status').textContent = 'Could not load this member. Check your connection and try again.'; } return; } if (id !== runId) return; }
   S.toks = s.q.toLowerCase().split(/\s+/).filter(Boolean);
   let ref = null; if (S.ref) { const [l, ss, t, n] = S.ref.split('-').map(Number); ref = { l, ss, t, n }; }
-  const compute = () => slugs.flatMap(x => S.loaded[x] || []).filter(r =>
-    (!ref || (r.lok === ref.l && r.sess === ref.ss && r.type === ref.t && r.qno === ref.n)) &&
+  const compute = () => (S.mp ? (S.mpRows[S.house + ':' + S.mp] || []) : slugs.flatMap(x => S.loaded[x] || [])).filter(r =>
+    (!S.mp || !s.ministry || r.m === s.ministry) && (!ref || (r.lok === ref.l && r.sess === ref.ss && r.type === ref.t && r.qno === ref.n)) &&
     (!s.lok || r.lok === +s.lok) && (!s.year || String(r.date).startsWith(s.year)) && (!s.type || r.type === +s.type) &&
     (!s.party || r.party === s.party) && (sch === null || r.tags.includes(sch)) && S.toks.every(t => r.s.includes(t)));
   const sortRows = out => out.sort((a, b) => s.sort === 'old' ? a.date - b.date || a.qno - b.qno : b.date - a.date || a.qno - b.qno);
@@ -157,12 +170,12 @@ async function run(resetPage = true) {
     }
   } else await ensureLoaded(slugs);
   if (id !== runId) return;
-  fillParties();
+  if (!S.mp) fillParties();
   const out = compute();
   sortRows(out);
   const wantOpen = new URLSearchParams(location.hash.slice(1)).get('open');
   S.shown = out; if (resetPage) S.page = 0;
-  render(); writeHash();
+  render(); renderMPCard(); writeHash();
   if (ref && out.length === 1) { const b = document.querySelector('#results .card > button'); if (b) b.click(); }
   else if (wantOpen) { const b = document.querySelector('#results .card > button'); if (b) b.click(); }
 }
@@ -190,11 +203,23 @@ function hbars(data, w) {
 }
 function renderSummary(rows) {
   const box = $('summary'); if (rows.length < 2) { box.hidden = true; return; } box.hidden = false;
-  const yc = {}, pc = {}, ac = {};
-  for (const r of rows) { const y = String(r.date).slice(0, 4); yc[y] = (yc[y] || 0) + 1; if (r.party) pc[r.party] = (pc[r.party] || 0) + 1; const a = r.asker.split(', ')[0]; if (a) ac[a] = (ac[a] || 0) + 1; }
+  $('chart-party').closest('figure').hidden = !!S.mp; box.classList.toggle('two', !!S.mp);   // on an MP's page the party chart would show the lead asker of jointly asked questions
+  const yc = {}, pc = {}, ac = {}, acid = {}, me = S.mp ? (mpEntry() || {}).n : null; let ai = 0;
+  for (const r of rows) { const y = String(r.date).slice(0, 4); yc[y] = (yc[y] || 0) + 1; if (r.party) pc[r.party] = (pc[r.party] || 0) + 1; const nm = r.asker.split(', '); for (let i = 0; i < nm.length; i++) { const a = nm[i]; if (!a || a === me || (!S.mp && i > 0)) continue; ac[a] = (ac[a] || 0) + 1; if (r.mp && r.mp.length === nm.length) acid[a] = r.mp[i]; } }
+  $('askers-cap').textContent = S.mp ? 'Often asks alongside' : 'Most frequent askers';
   $('chart-year').replaceChildren(barChart(Object.entries(yc).sort(), 420, 130));
   $('chart-party').replaceChildren(hbars(Object.entries(pc).sort((a, b) => b[1] - a[1]).slice(0, 7), 260));
-  $('askers').replaceChildren(...Object.entries(ac).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([a, n]) => el('li', {}, `${a} (${n})`)));
+  const dirx = S.dir[S.house] || [];
+  $('askers').replaceChildren(...Object.entries(ac).sort((a, b) => b[1] - a[1]).slice(0, 7).map(([a, n]) => { const d = dirx[acid[a]]; return el('li', {}, d ? el('span', { class: 'mplink', role: 'link', tabindex: '0', onclick: () => openMP(S.house, d.id), onkeydown: e => { if (e.key === 'Enter') openMP(S.house, d.id); } }, a) : a, ` (${n})`); }));
+}
+function askerNodes(r, toks) {   // each asker's name opens that MP's page
+  const names = (r.asker || '').split(', ').filter(Boolean); if (!names.length) return ['asker not listed'];
+  const dir = S.dir[S.house] || [], ok = r.mp && r.mp.length === names.length;
+  return names.flatMap((n, i) => {
+    const d = ok ? dir[r.mp[i]] : null, go = e => { e.stopPropagation(); openMP(S.house, d.id); };
+    const node = d ? el('span', { class: 'mplink', role: 'link', tabindex: '0', title: 'See all questions by ' + d.n, onclick: go, onkeydown: e => { if (e.key === 'Enter') go(e); } }, hl(n, toks)) : hl(n, toks);
+    return i ? [', ', node] : [node];
+  });
 }
 const refOf = r => `${r.lok}-${r.sess}-${r.type}-${r.qno}`;
 function card(r) {
@@ -202,7 +227,7 @@ function card(r) {
   const head = el('button', { type: 'button', 'aria-expanded': 'false' },
     el('div', { class: 'kickerline' }, el('span', { class: r.type ? '' : 'st', text: r.type ? 'Unstarred' : 'Starred' }), ` question ${r.qno} · ${r.h === 'RS' ? 'Rajya Sabha' : 'Lok Sabha ' + r.lok}, session ${r.sess} · ${fmtDate(r.date)}`),
     el('h3', {}, hl(r.subject, toks)),
-    el('div', { class: 'sub' }, `${S.ministryName[r.m]} · asked by `, hl(r.asker || 'asker not listed', toks), r.party ? ` (${r.party})` : ''),
+    el('div', { class: 'sub' }, `${S.ministryName[r.m]} · asked by `, askerNodes(r, toks), r.party ? (r.asker.includes(', ') ? ` (lead asker: ${r.party})` : ` (${r.party})`) : ''),
     r.prev ? el('div', { class: 'prev' }, hl(r.prev + (r.prev.length >= 120 ? '…' : ''), toks)) : null,
     r.tags.length ? el('div', { class: 'chips' }, r.tags.map(t => el('span', { class: 'chip scheme', role: 'link', tabindex: '0', title: 'Show all questions on this scheme', onclick: e => { e.stopPropagation(); $('scheme').value = String(t); if (![...$('scheme').options].some(o => o.value === String(t))) $('scheme').append(el('option', { value: String(t), text: S.schemeName[t] })); $('scheme').value = String(t); S.ref = ''; run(); window.scrollTo({ top: 0 }); } }, S.schemeName[t]))) : null);
   const wrap = el('article', { class: 'card' }, head, body);
@@ -248,9 +273,96 @@ function downloadCSV() {
   const q = v => '"' + String(v).replace(/"/g, '""') + '"', base = location.origin + location.pathname;
   const lines = [['House', 'Ministry', 'Lok Sabha', 'Session', 'Type', 'Question no', 'Date', 'Subject', 'Asker(s)', 'Party', 'Schemes and topics', 'Link'].map(q).join(',')];
   for (const r of S.shown) lines.push([HOUSES[S.house].name, S.ministryName[r.m], r.lok || '', r.sess, r.type ? 'Unstarred' : 'Starred', r.qno, `${String(r.date).slice(0, 4)}-${String(r.date).slice(4, 6)}-${String(r.date).slice(6)}`, r.subject, r.asker, r.party, r.tags.map(t => S.schemeName[t]).join('; '), `${base}#${new URLSearchParams(S.house === 'ls' ? { ministry: r.m, ref: refOf(r) } : { house: S.house, ministry: r.m, ref: refOf(r) })}`].map(q).join(','));
-  const a = el('a', { href: URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })), download: `${S.house === 'ls' ? 'lok-sabha' : 'rajya-sabha'}-questions.csv` }); document.body.append(a); a.click(); a.remove();
+  const a = el('a', { href: URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })), download: S.mp ? `${S.mp}-questions.csv` : `${S.house === 'ls' ? 'lok-sabha' : 'rajya-sabha'}-questions.csv` }); document.body.append(a); a.click(); a.remove();
 }
-function resetAll() { for (const f of FIELDS) $(f).value = f === 'sort' ? 'new' : ''; S.ref = ''; fillSchemes(); run(); window.scrollTo({ top: 0 }); }
+function resetAll() { for (const f of FIELDS) $(f).value = f === 'sort' ? 'new' : ''; S.ref = ''; S.mp = ''; fillSchemes(); run(); window.scrollTo({ top: 0 }); }
+
+/* ---------- MPs: find a member, see their questions ---------- */
+const mpEntry = () => (S.dir[S.house] || []).find(d => d.id === S.mp);
+const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+function termsText(d) {   // "Baramati, Maharashtra · 16th, 17th and 18th Lok Sabha"
+  if (!d.t || !d.t.length) return `${(d.lk || []).map(ord).join(', ')} Lok Sabha · constituency not found in the member lists`;
+  const g = []; for (const [L, con, , state] of d.t) { const last = g[g.length - 1]; if (last && last.con === con && last.state === state) last.loks.push(L); else g.push({ con, state, loks: [L] }); }
+  const join = a => a.length > 1 ? a.slice(0, -1).map(ord).join(', ') + ' and ' + ord(a[a.length - 1]) : ord(a[0]);
+  return g.map(x => `${x.con}${x.state ? ', ' + x.state : ''} · ${join(x.loks)} Lok Sabha`).join('; ');
+}
+function mpMeta(d, house) {
+  const bits = []; if (d.p) bits.push(d.p);
+  if (house === 'ls') { const t = d.t && d.t[d.t.length - 1]; bits.push(t ? `${t[1]}${t[3] ? ', ' + t[3] : ''}` : 'constituency not listed'); bits.push(d.lk.length > 1 ? `Lok Sabha ${d.lk[0]} to ${d.lk[d.lk.length - 1]}` : `Lok Sabha ${d.lk[0]}`); }
+  else { const f = String(d.f).slice(0, 4), l = String(d.l).slice(0, 4); bits.push('Rajya Sabha'); bits.push(f === l ? f : `${f} to ${l}`); }
+  bits.push(`${fmt(d.q)} questions`); return bits.join(' · ');
+}
+function mpFind(q) {
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean), out = []; if (!toks.length) return out;
+  for (const house of ['ls', 'rs']) for (const d of S.dir[house] || []) {
+    if (!toks.every(t => d.hay.includes(t))) continue;
+    const nm = d.n.toLowerCase(), score = (nm.startsWith(toks[0]) ? 0 : nm.split(/\s+/).some(w => w.startsWith(toks[0])) ? 1 : 2) + (house === S.house ? 0 : 0.5);
+    out.push({ d, house, score });
+  }
+  return out.sort((a, b) => a.score - b.score || b.d.q - a.d.q);
+}
+function setupMPFinder() {
+  const inp = $('mpq'), list = $('mplist'); let items = [], cur = -1;
+  const close = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); cur = -1; };
+  const pick = i => { const x = items[i]; if (!x) return; close(); inp.value = ''; openMP(x.house, x.d.id); };
+  const mark = i => { [...list.querySelectorAll('[role=option]')].forEach((o, k) => o.setAttribute('aria-selected', String(k === i))); cur = i; if (i >= 0) inp.setAttribute('aria-activedescendant', 'mpo' + i); };
+  const show = () => {
+    const q = inp.value.trim(); if (!q) { close(); return; }
+    const res = mpFind(q); items = res.slice(0, 10);
+    list.replaceChildren(...(items.length ? items.map((x, i) => el('li', { role: 'option', id: 'mpo' + i, 'aria-selected': 'false', onmousedown: e => { e.preventDefault(); pick(i); } },
+        el('b', { text: x.d.n }), x.house !== S.house ? el('span', { class: 'tag', text: x.house === 'ls' ? 'Lok Sabha' : 'Rajya Sabha' }) : null, el('span', { class: 'mpmeta', text: mpMeta(x.d, x.house) })))
+      : [el('li', { class: 'none', text: 'No member found. Only members who asked at least one question are listed. Try a surname or a constituency.' })]));
+    if (res.length > 10) list.append(el('li', { class: 'none', text: `${res.length - 10} more. Type more of the name to narrow it down.` }));
+    list.hidden = false; inp.setAttribute('aria-expanded', 'true'); cur = -1;
+  };
+  inp.addEventListener('input', show); inp.addEventListener('focus', show); inp.addEventListener('blur', () => setTimeout(close, 150));
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) show(); mark(Math.min(items.length - 1, cur + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); mark(Math.max(0, cur - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (cur >= 0) pick(cur); else if (items.length) pick(0); }
+    else if (e.key === 'Escape') close();
+  });
+}
+function openMP(house, id) {
+  $('q').value = '';
+  if (S.house !== house) { setHouse(house, id); return; }
+  for (const f of FIELDS) if (f !== 'q') $(f).value = f === 'sort' ? 'new' : '';
+  fillSchemes(); S.ref = ''; S.mp = id; run(); window.scrollTo({ top: 0 });
+}
+function hbars2(data, w) {
+  const rowH = 20, lw = 230, h = data.length * rowH + 2, max = Math.max(...data.map(d => d[1]), 1), svg = svgEl('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': 'Questions by ministry' });
+  data.forEach(([lab, v], i) => { const y = i * rowH, bw = (w - lw - 50) * v / max;
+    svg.append(svgEl('text', { x: 0, y: y + 14, class: 'lbl big' }, lab.length > 36 ? lab.slice(0, 35) + '…' : lab), svgEl('rect', { x: lw, y: y + 4, width: Math.max(1, bw), height: 12, class: 'bar' }), svgEl('text', { x: lw + 4 + bw, y: y + 14, class: 'val big' }, v)); });
+  return svg;
+}
+function renderMPCard() {
+  const box = $('mpcard'), d = S.mp ? mpEntry() : null; if (!d) { box.hidden = true; return; }
+  const rows = S.mpRows[S.house + ':' + S.mp] || [], mc = {}; for (const r of rows) mc[r.m] = (mc[r.m] || 0) + 1;
+  const top = Object.entries(mc).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m, n]) => [S.ministryName[m] || m, n]);
+  const kids = [el('p', { class: 'kicker', text: (S.house === 'ls' ? 'Lok Sabha member' : 'Rajya Sabha member') + (d.p ? ' · ' + d.p : '') }), el('h2', { text: d.n }),
+    el('p', { class: 'mpline', text: S.house === 'ls' ? termsText(d) : 'Rajya Sabha · the source data does not give the state' }),
+    el('p', { class: 'mpline', text: `${fmt(d.q)} questions asked, alone or with others · ${fmtDate(d.f)} to ${fmtDate(d.l)}` })];
+  if (d.a && d.a.length) kids.push(el('p', { class: 'mpaka' }, 'Also written in the records as: ', d.a.join('; '), '. These spellings are counted together here.'));
+  if (d.dn) kids.push(el('p', { class: 'mpaka' }, 'Two members of the same Lok Sabha share this name, so their questions may be combined on this page.'));
+  if (d.x) kids.push(el('p', { class: 'mpline' }, (S.house === 'ls' ? 'The Rajya Sabha records have a member with the same name: ' : 'The Lok Sabha records have a member with the same name: '), el('button', { type: 'button', class: 'linkbtn', onclick: () => openMP(S.house === 'ls' ? 'rs' : 'ls', d.x[0]) }, d.x[1]), '.'));
+  if (top.length) kids.push(el('figure', { class: 'mpmins' }, el('figcaption', { text: 'Ministries asked most' }), hbars2(top, 560)));
+  box.replaceChildren(...kids); box.hidden = false;
+}
+function renderMPBrowse() {
+  const box = $('mpbrowse'), d = S.dir[S.house] || []; if (!d.length) { box.hidden = true; return; } box.hidden = false;
+  $('mptop').replaceChildren(...[...d].sort((a, b) => b.q - a.q).slice(0, 12).map(x => el('li', {}, el('button', { type: 'button', onclick: () => openMP(S.house, x.id) }, el('span', { text: x.n }), el('span', { class: 'n', text: fmt(x.q) })))));
+  $('mpstatebox').hidden = S.house !== 'ls'; if (S.house !== 'ls') return;
+  const states = [...new Set(d.flatMap(x => (x.t || []).map(t => t[3]).filter(Boolean)))].sort(), sel = $('mpstate'), cur = sel.value;
+  sel.replaceChildren(el('option', { value: '', text: 'Choose a state' }), ...states.map(st => el('option', { value: st, text: st }))); sel.value = states.includes(cur) ? cur : ''; listState(sel.value);
+}
+function listState(state) {
+  const out = $('mpbystate'); if (!state) { out.replaceChildren(); return; }
+  const rows = (S.dir.ls || []).map(x => { const t = (x.t || []).filter(t => t[3] === state).pop(); return t ? { x, t } : null; }).filter(Boolean);
+  const cur = rows.filter(r => r.x.lk.includes(18)), old = rows.filter(r => !r.x.lk.includes(18)), by = (a, b) => a.t[1].localeCompare(b.t[1]);
+  const li = r => el('li', {}, el('button', { type: 'button', onclick: () => openMP('ls', r.x.id) }, el('span', { class: 'name', text: `${r.t[1]}: ${r.x.n}` }), el('span', { class: 'dots' }), el('span', { class: 'n', text: r.t[2] || '' })));
+  out.replaceChildren(el('h3', { text: `Current members (18th Lok Sabha) from ${state}` }), el('ul', { class: 'toc' }, cur.sort(by).map(li)),
+    old.length ? el('h3', { text: 'Earlier members (16th and 17th Lok Sabha)' }) : null, old.length ? el('ul', { class: 'toc' }, old.sort(by).map(li)) : null);
+}
 
 /* ---------- init ---------- */
 function chrome() {   // house-specific page text and controls
@@ -261,13 +373,15 @@ function chrome() {   // house-specific page text and controls
   for (const h of Object.keys(HOUSES)) $('hs-' + h).setAttribute('aria-selected', String(h === S.house));
   document.title = `${S.H.name} questions · Parliament Questions Repository`;
 }
-function setHouse(h, keepHash) {
-  S.house = h; S.ref = '';
+function setHouse(h, mp) {
+  S.house = h; S.ref = ''; S.mp = mp || '';
   for (const f of FIELDS) if (f !== 'q') $(f).value = f === 'sort' ? 'new' : '';
   fillMinistries(); fillYears(); fillSchemes(); fillParties(); renderLanding(); chrome(); run(); window.scrollTo({ top: 0 });
 }
 async function init() {
-  const [ls, rs] = await Promise.all([getJSON('data/meta.json'), getJSON('data/rs/meta.json').catch(() => null)]);
+  const [ls, rs, dls, drs] = await Promise.all([getJSON('data/meta.json'), getJSON('data/rs/meta.json').catch(() => null), getJSON('data/mp/ls/dir.json.gz').catch(() => []), getJSON('data/mp/rs/dir.json.gz').catch(() => [])]);
+  S.dir.ls = dls; S.dir.rs = drs;
+  for (const k of ['ls', 'rs']) for (const d of S.dir[k]) d.hay = [d.n, ...(d.a || []), ...(d.t || []).flatMap(t => [t[1], t[2], t[3]]), d.p || ''].join(' ').toLowerCase();
   HOUSES.ls.meta = ls; if (rs) HOUSES.rs.meta = rs; else { delete HOUSES.rs; $('hs-rs').hidden = true; }
   for (const s of ls.schemes) S.schemeName[s.id] = s.name;
   for (const h of Object.values(HOUSES)) for (const m of h.meta.ministries) h.ministryName[m.slug] = m.name;
@@ -275,6 +389,7 @@ async function init() {
   applyHash(); fillMinistries(); fillYears(); fillParties(); applyHash(); fillSchemes(); applyHash(); renderLanding(); chrome();
   const mq = window.matchMedia('(max-width: 760px)'), fl = $('filters');
   const sync = () => { fl.open = !mq.matches; }; sync(); mq.addEventListener('change', sync);
+  setupMPFinder(); $('mpstate').addEventListener('change', e => listState(e.target.value)); if (!dls.length && !drs.length) $('mpfind').hidden = true;
   $('searchform').addEventListener('submit', e => { e.preventDefault(); S.ref = ''; run(); });
   let timer; $('q').addEventListener('input', () => { clearTimeout(timer); S.ref = ''; timer = setTimeout(run, 250); });
   for (const f of FIELDS.filter(f => f !== 'q')) $(f).addEventListener('change', () => { S.ref = ''; if (f === 'ministry') { fillSchemes(); $('scheme').value = ''; } run(); });
@@ -282,6 +397,12 @@ async function init() {
   $('copylink').addEventListener('click', async e => { writeHash(); try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy link', 1500); } catch (_) {} });
   const top = $('totop'); window.addEventListener('scroll', () => { top.hidden = window.scrollY < 700 || $('landing').hidden === false; }, { passive: true });
   top.addEventListener('click', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); $('q').focus({ preventScroll: true }); });
+  window.addEventListener('hashchange', () => {   // a link pasted into an open tab, or the back button
+    const p = new URLSearchParams(location.hash.slice(1)), h = p.get('house') && HOUSES[p.get('house')] ? p.get('house') : 'ls';
+    if (!HOUSES[h]) return; S.house = h;
+    for (const f of FIELDS) $(f).value = f === 'sort' ? 'new' : '';
+    fillMinistries(); fillYears(); fillParties(); applyHash(); fillSchemes(); applyHash(); renderLanding(); chrome(); run();
+  });
   await run();
 }
 init().catch(e => { $('status').textContent = 'Could not load the data: ' + e.message; });

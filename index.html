@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parliament Questions Repository</title>
-<meta name="description" content="Questions put to the government in the Lok Sabha (2015 to 2026) and the Rajya Sabha (1995 to 2025), with the minister's answer. Searchable by ministry, scheme, party and year. By Piyush Zaware.">
+<meta name="description" content="Questions put to the government in the Lok Sabha (2015 to 2026) and the Rajya Sabha (1995 to 2025), with the minister's answer. Searchable by ministry, scheme, MP, party and year. By Piyush Zaware.">
 <meta name="author" content="Piyush Zaware">
 <meta name="theme-color" content="#1f4d36">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231f4d36'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='bold' text-anchor='middle' fill='%23f7f5ef'%3EQ%3C/text%3E%3C/svg%3E">
@@ -32,6 +32,13 @@
       <button type="submit">Search</button>
     </form>
     <p class="try" id="try"></p>
+    <div class="mpfind" id="mpfind">
+      <label for="mpq">Find your MP</label>
+      <div class="mpwrap">
+        <input id="mpq" type="search" role="combobox" aria-expanded="false" aria-controls="mplist" aria-autocomplete="list" autocomplete="off" placeholder="A name, constituency or state: Supriya Sule, Baramati, Kerala">
+        <ul id="mplist" role="listbox" aria-label="Matching members" hidden></ul>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -64,6 +71,14 @@
     <p class="intro" id="stats"></p>
     <p class="housenote" id="housenote" hidden></p>
 
+    <section id="mpbrowse" hidden>
+      <h2>Find your MP</h2>
+      <p class="mpnote">Type a name in the box at the top, or browse. Only members who asked at least one question appear here. Different spellings of one name (Supriya Sule, Supriya Sadanand Sule) are counted as one person.</p>
+      <div id="mpstatebox"><div class="row"><label class="field wide"><span>Lok Sabha members by state</span><select id="mpstate"></select></label></div><div id="mpbystate"></div></div>
+      <h3 class="sect">Most questions asked</h3>
+      <ul class="cols" id="mptop"></ul>
+    </section>
+
     <h2>Questions on a scheme or issue</h2>
     <ul class="cols" id="popular"></ul>
 
@@ -78,10 +93,12 @@
     </div>
   </section>
 
+  <section id="mpcard" class="mpcard" hidden aria-live="polite"></section>
+
   <section id="summary" class="summary" hidden>
     <figure><figcaption>Questions by year</figcaption><div id="chart-year"></div></figure>
     <figure><figcaption>By party of the asker</figcaption><div id="chart-party"></div></figure>
-    <figure><figcaption>Most frequent askers</figcaption><ol id="askers"></ol></figure>
+    <figure><figcaption id="askers-cap">Most frequent askers</figcaption><ol id="askers"></ol></figure>
   </section>
 
   <section id="results" aria-label="Questions"></section>
@@ -96,6 +113,7 @@
     <p><b>Where the data comes from.</b> Lok Sabha questions and answers: the <a href="https://huggingface.co/datasets/opensansad/lok-sabha-qa" target="_blank" rel="noopener">OpenSansad Lok Sabha Q&amp;A dataset</a> by Sammit Jain (licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), which was built from the Lok Sabha Secretariat's records on <a href="https://sansad.in" target="_blank" rel="noopener">sansad.in</a>: 16th Lok Sabha (from July 2015) to the 18th (to April 2026). Rajya Sabha questions: the Hugging Face dataset <a href="https://huggingface.co/datasets/anudit/rajyasabha-qa" target="_blank" rel="noopener">anudit/rajyasabha-qa</a> (MIT licence), July 1995 to April 2025. Its page does not say where the records were collected from. I cleaned, merged, grouped and tagged both; I did not write or change the questions and answers.</p>
     <p><b>Limits.</b> This is an independent archive, not an official Government of India or Parliament website. The text was extracted automatically from PDFs, so spelling and scanning errors from the originals remain. Data tables and annexures are replaced by a note (open the linked PDF for Lok Sabha ones), and answers longer than 1,200 words are cut. Check any figure against the official record before you quote it.</p>
     <p>Ministries are grouped under their current name: questions to Human Resource Development appear under Education, and Urban Development under Housing and Urban Affairs. The original label is shown on each question. Scheme tags come from a keyword list and mark a question that mentions the scheme, so a question can carry more than one tag and a few may be missed. Party comes from matching the asker's name to member lists; where no match was found it is left blank. Rajya Sabha ministry names are grouped the same way; earlier ministries with no clear successor (for example Surface Transport) stay as their own entries.</p>
+    <p><b>Members.</b> The different spellings of an MP's name (Supriya Sule, Supriya Sadanand Sule, SMT. SUPRIYA SULE) are combined by matching rules, and a name that could belong to two people is left separate rather than guessed. Constituency and party come from the Lok Sabha member lists and the official winners lists, so a member who joined in a by-election can be missing a constituency, and members who asked no question are not listed. The Rajya Sabha records give no state. If two names are wrongly joined or split, <a href="https://github.com/pzaware19/parliament-questions/issues" target="_blank" rel="noopener">tell me on GitHub</a>.</p>
   </div>
 </footer>
 <script src="app.js"></script>
