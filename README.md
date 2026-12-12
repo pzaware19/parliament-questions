@@ -1,13 +1,13 @@
 # Parliament Questions Repository (static site)
 
-Searchable repository of every Lok Sabha question and answer in the project's question file (150,629 questions, July 2015 to April 2026), by ministry, scheme, party and year.
+Searchable repository of every Lok Sabha question and answer in the project's question file (169,877 Lok Sabha questions, July 2014 to April 2026, and 306,400 Rajya Sabha questions), by ministry, scheme, party and year.
 
 - `index.html`, `style.css`, `app.js`: the site (no build step, no server code). Open through any static web server, e.g. `python3 -m http.server` in this folder, then http://localhost:8000.
 - `data/meta.json`: ministries, scheme list, counts. `data/idx/<ministry>.json.gz`: one light row per question (search and filters). `data/q/<ministry>-<k>.json.gz`: question text and answer, 200 questions per file, fetched when a question is opened.
 - Built by `../code/P6_build_repository_data.py` using `../code/schemes_dictionary.py` (curated scheme list, 154 entries). Build report: `../output/repository/build_report.csv`, log `../tmp/P6_build.log`.
 - Ministry names are merged to the current ministry (see `MERGE` in P6); the original label is kept on every question.
 - Search covers subject, asker, party, scheme tags, the first 120 characters of the question and up to 40 proper nouns from the full question; it does not search answer text.
-- Rajya Sabha is not included yet; the shard format has a `house` field for adding it.
+- Rajya Sabha is included (separate House tab); the shard format has a `house` field.
 - Hash links (`#ministry=...&scheme=...&q=...`) reproduce a filtered view; add `&open=1` to open the first result.
 
 - Friendlier UI (10 Dec 2026): landing page with ministry tiles, popular schemes and example searches; active-filter chips; search-term highlighting; CSV download of the current list; per-question links (`#ministry=...&ref=<lok>-<session>-<type>-<qno>`); collapsible filters on phones.
@@ -25,3 +25,7 @@ Searchable repository of every Lok Sabha question and answer in the project's qu
 - **Answer-text search**: tick "Also search inside the full question and answer text". Built by `code/P17_build_fulltext_index.py` into `data/ft/<ls|rs>/` (128 shards per house plus `meta.json`). Whole words only; words in more than 5 per cent of questions are not indexed. Rebuild it after every P6/P7 rebuild (P13 does).
 - **Member card image**: on any member's page, "Download card image (PNG)" draws a 1200 x 675 card in the browser (`drawMPCard` in `app.js`).
 - **Trends page** (`trends.html`, `trends.js`): state x ministry share across the 16th, 17th and 18th Lok Sabha, read from `data/map/map.json.gz`.
+
+## Cite and reuse
+Please cite the dataset release: Zaware, P. (2026). *Parliamentary questions: MP identities, ministry mapping and scheme tags* (Version 1.0.0) [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.25134075 (all versions: https://doi.org/10.5281/zenodo.25134074). See `CITATION.cff`.
+The derived tables and the compilation are (c) 2026 Piyush Zaware, CC BY 4.0. The question and answer text belongs to its original publishers (Lok Sabha: OpenSansad dataset by Sammit Jain, CC BY 4.0, built from sansad.in, plus records from the official sansad.in question service; Rajya Sabha: anudit/rajyasabha-qa on Hugging Face, MIT licence). Credit them as well.

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this archive, please cite the dataset release and credit the source archives (OpenSansad, sansad.in, anudit/rajyasabha-qa)."
+title: "Parliamentary questions: MP identities, ministry mapping and scheme tags"
+type: dataset
+version: 1.0.0
+date-released: 2026-12-12
+doi: 10.5281/zenodo.25134075
+license: CC-BY-4.0
+url: "https://parliament-questions.pages.dev"
+repository-code: "https://github.com/pzaware19/parliament-questions"
+authors:
+  - family-names: Zaware
+    given-names: Piyush
