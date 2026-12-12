@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const PAGE = 50, CH = 200;
 const HOUSES = { ls: { name: 'Lok Sabha', base: 'data', mpBase: 'data/mp/ls' }, rs: { name: 'Rajya Sabha', base: 'data/rs', mpBase: 'data/mp/rs' } };
 for (const h of Object.values(HOUSES)) Object.assign(h, { meta: null, loaded: {}, qcache: {}, ministryName: {} });
-const S = { house: 'ls', schemeName: {}, shown: [], page: 0, ref: '', toks: [], mp: '', mpRows: {}, dir: { ls: [], rs: [] },
+const S = { ft: false, ftInfo: null, house: 'ls', schemeName: {}, shown: [], page: 0, ref: '', toks: [], mp: '', mpRows: {}, dir: { ls: [], rs: [] },
   get H() { return HOUSES[this.house]; }, get meta() { return this.H.meta; }, get loaded() { return this.H.loaded; }, get qcache() { return this.H.qcache; }, get ministryName() { return this.H.ministryName; } };
 const FIELDS = ['q', 'ministry', 'scheme', 'lok', 'year', 'type', 'party', 'sort'];
 const LABEL = { ministry: 'Ministry', scheme: 'Scheme', lok: 'Lok Sabha', year: 'Year', type: 'Type', party: 'Party' };
@@ -66,6 +66,35 @@ async function ensureLoaded(slugs) {
   }
 }
 
+
+/* ---------- search inside question and answer text (word index built by code/P17_build_fulltext_index.py) ---------- */
+const FT = { meta: {}, shard: {} };
+const ftNorm = w => (w.length > 4 && w.endsWith('s') && !w.endsWith('ss')) ? w.slice(0, -1) : w;
+const ftHash = w => { let h = 5381; for (let i = 0; i < w.length; i++) h = (h * 33 + w.charCodeAt(i)) >>> 0; return h; };
+async function ftShard(house, n) {
+  const key = house + n; if (FT.shard[key]) return FT.shard[key];
+  const r = await fetch(`data/ft/${house}/${n}.bin.gz`); if (!r.ok) throw new Error('index ' + r.status);
+  const buf = new Uint8Array(await new Response(new Blob([await r.arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const map = new Map(); let i = 0; const rd = () => { let v = 0, sh = 0, b; do { b = buf[i++]; v += (b & 127) * 2 ** sh; sh += 7; } while (b & 128); return v; };
+  while (i < buf.length) { const L = rd(), w = String.fromCharCode(...buf.subarray(i, i + L)); i += L; const c = rd(), a = new Uint32Array(c); let prev = 0; for (let k = 0; k < c; k++) { prev += rd(); a[k] = prev; } map.set(w, a); }
+  return FT.shard[key] = map;
+}
+function ftIntersect(lists) {
+  lists.sort((x, y) => x.length - y.length); let cur = lists[0];
+  for (let k = 1; k < lists.length && cur.length; k++) { const o = lists[k], out = []; let j = 0; for (const d of cur) { while (j < o.length && o[j] < d) j++; if (j < o.length && o[j] === d) out.push(d); } cur = out; }
+  return cur;
+}
+async function ftSearch(house, toks) {   // returns { hits: Map slug -> Set of row positions, used, ignored }
+  if (!FT.meta[house]) FT.meta[house] = await getJSON(`data/ft/${house}/meta.json`);
+  const M = FT.meta[house], stop = M.stopSet || (M.stopSet = new Set(M.stop)), used = [], ignored = [];
+  for (const t of toks) for (const w of (t.match(/[a-z0-9]{3,}/g) || [])) { const n = ftNorm(w); (stop.has(n) ? ignored : used).push(n); }
+  if (!used.length) return { hits: new Map(), used, ignored };
+  const lists = await Promise.all([...new Set(used)].map(async w => (await ftShard(house, ftHash(w) % M.shards)).get(w) || new Uint32Array(0)));
+  const docs = ftIntersect(lists), hits = new Map(); let m = 0;
+  for (const d of docs) { while (m + 1 < M.off.length && M.off[m + 1] <= d) m++; const sl = M.slugs[m]; if (!hits.has(sl)) hits.set(sl, new Set()); hits.get(sl).add(d - M.off[m]); }
+  return { hits, used, ignored };
+}
+
 /* ---------- state and url ---------- */
 const readControls = () => Object.fromEntries(FIELDS.map(f => [f, $(f).value]));
 function writeHash() {
@@ -73,10 +102,11 @@ function writeHash() {
   for (const f of FIELDS) if (s[f] && !(f === 'sort' && s[f] === 'new')) p.set(f, s[f]);
   if (S.ref) p.set('ref', S.ref);
   if (S.mp) p.set('mp', S.mp);
+  if (S.ft && s.q) p.set('ft', '1');
   if (S.house !== 'ls') p.set('house', S.house);
   history.replaceState(null, '', p.toString() ? '#' + p.toString() : location.pathname + location.search);
 }
-function applyHash() { const p = new URLSearchParams(location.hash.slice(1)); if (p.get('house') && HOUSES[p.get('house')]) S.house = p.get('house'); for (const f of FIELDS) if (p.has(f)) $(f).value = p.get(f); S.ref = p.get('ref') || ''; S.mp = p.get('mp') || ''; }
+function applyHash() { const p = new URLSearchParams(location.hash.slice(1)); if (p.get('house') && HOUSES[p.get('house')]) S.house = p.get('house'); for (const f of FIELDS) if (p.has(f)) $(f).value = p.get(f); S.ref = p.get('ref') || ''; S.mp = p.get('mp') || ''; S.ft = p.get('ft') === '1'; $('ft').checked = S.ft; }
 const hasFilter = s => FIELDS.some(f => f !== 'sort' && s[f]) || S.ref || S.mp;
 
 /* ---------- controls ---------- */
@@ -109,7 +139,7 @@ function renderActive(s) {
   const box = $('active'), items = [];
   const nameOf = { ministry: v => S.ministryName[v], scheme: v => S.schemeName[v], type: v => v === '0' ? 'Starred' : 'Unstarred', lok: v => v + 'th', year: v => v, party: v => v };
   for (const f of ['ministry', 'scheme', 'lok', 'year', 'type', 'party']) if (s[f]) items.push(el('button', { type: 'button', title: 'Remove this filter', onclick: () => { $(f).value = ''; if (f === 'ministry') fillSchemes(); S.ref = ''; run(); } }, `${LABEL[f]}: ${nameOf[f](s[f])}`));
-  if (s.q) items.push(el('button', { type: 'button', title: 'Clear search', onclick: () => { $('q').value = ''; S.ref = ''; run(); } }, `Search: ${s.q}`));
+  if (s.q) items.push(el('button', { type: 'button', title: 'Clear search', onclick: () => { $('q').value = ''; S.ref = ''; run(); } }, `Search${S.ft ? ' (incl. answers)' : ''}: ${s.q}`));
   if (S.ref) items.push(el('button', { type: 'button', title: 'Show all questions again', onclick: () => { S.ref = ''; run(); } }, 'Single question'));
   if (S.mp) items.push(el('button', { type: 'button', title: 'Back to all members', onclick: () => { S.mp = ''; S.ref = ''; run(); } }, `MP: ${(mpEntry() || {}).n || S.mp}`));
   box.replaceChildren(...items);
@@ -151,14 +181,20 @@ async function run(resetPage = true) {
   $('landing').hidden = !landing;
   if (landing) { $('mpcard').hidden = true; $('summary').hidden = true; $('results').replaceChildren(); $('pager').replaceChildren(); $('status').replaceChildren(el('span', {}, 'Pick a ministry, a scheme, or type a search to begin.')); S.shown = []; writeHash(); return; }
   const sch = s.scheme === '' ? null : +s.scheme;
-  const slugs = S.mp ? [] : s.ministry ? [s.ministry] : S.meta.ministries.filter(m => sch === null || (m.tagids || []).includes(sch)).map(m => m.slug);
+  S.ftInfo = null; let ftHits = null;
+  if (S.ft && s.q.trim()) {
+    $('status').textContent = 'Searching inside the answers…';
+    try { S.ftInfo = await ftSearch(S.house, s.q.toLowerCase().split(/\s+/).filter(Boolean)); } catch (e) { if (id === runId) $('status').textContent = 'Could not load the answer-text index. Check your connection and try again.'; return; }
+    if (id !== runId) return; ftHits = S.ftInfo.used.length ? S.ftInfo.hits : null;
+  }
+  const slugs = S.mp ? [] : s.ministry ? (ftHits && !ftHits.has(s.ministry) ? [] : [s.ministry]) : ftHits ? [...ftHits.keys()].filter(x => sch === null || (S.meta.ministries.find(m => m.slug === x).tagids || []).includes(sch)) : S.meta.ministries.filter(m => sch === null || (m.tagids || []).includes(sch)).map(m => m.slug);
   if (S.mp) { try { await loadMP(S.mp); } catch (e) { if (id === runId) { $('status').textContent = 'Could not load this member. Check your connection and try again.'; } return; } if (id !== runId) return; }
   S.toks = s.q.toLowerCase().split(/\s+/).filter(Boolean);
   let ref = null; if (S.ref) { const [l, ss, t, n] = S.ref.split('-').map(Number); ref = { l, ss, t, n }; }
   const compute = () => (S.mp ? (S.mpRows[S.house + ':' + S.mp] || []) : slugs.flatMap(x => S.loaded[x] || [])).filter(r =>
     (!S.mp || !s.ministry || r.m === s.ministry) && (!ref || (r.lok === ref.l && r.sess === ref.ss && r.type === ref.t && r.qno === ref.n)) &&
     (!s.lok || r.lok === +s.lok) && (!s.year || String(r.date).startsWith(s.year)) && (!s.type || r.type === +s.type) &&
-    (!s.party || r.party === s.party) && (sch === null || r.tags.includes(sch)) && S.toks.every(t => r.s.includes(t)));
+    (!s.party || r.party === s.party) && (sch === null || r.tags.includes(sch)) && (S.ftInfo ? (S.ftInfo.used.length ? !!(ftHits.get(r.m) && ftHits.get(r.m).has(r.p)) : false) : S.toks.every(t => r.s.includes(t))));
   const sortRows = out => out.sort((a, b) => s.sort === 'old' ? a.date - b.date || a.qno - b.qno : b.date - a.date || a.qno - b.qno);
   const todo = slugs.filter(x => !S.loaded[x]);
   if (todo.length > 6) {   // many ministries to fetch: show results as they arrive
@@ -255,10 +291,10 @@ async function fillDetail(r, body) {
 }
 function render() {
   const rows = S.shown, st = $('status');
-  st.replaceChildren(el('b', { text: fmt(rows.length) }), ` question${rows.length === 1 ? '' : 's'} found`, rows.length > PAGE ? ` · showing ${S.page * PAGE + 1}–${Math.min(rows.length, (S.page + 1) * PAGE)}` : '');
+  st.replaceChildren(el('b', { text: fmt(rows.length) }), ` question${rows.length === 1 ? '' : 's'} found`, rows.length > PAGE ? ` · showing ${S.page * PAGE + 1}–${Math.min(rows.length, (S.page + 1) * PAGE)}` : '', S.ftInfo ? ` · whole words found in the question or answer text${S.ftInfo.ignored.length ? '; too common to search on, ignored: ' + [...new Set(S.ftInfo.ignored)].join(', ') : ''}` : '');
   renderSummary(rows);
   const box = $('results'), start = S.page * PAGE;
-  box.replaceChildren(...(rows.length ? rows.slice(start, start + PAGE).map(card) : [el('div', { class: 'empty' }, 'No questions match these filters.', el('br'), 'Try fewer words, a different spelling, or remove a filter.', el('br'), el('button', { type: 'button', class: 'ghost', onclick: resetAll }, 'Clear everything'))]));
+  box.replaceChildren(...(rows.length ? rows.slice(start, start + PAGE).map(card) : [el('div', { class: 'empty' }, S.ftInfo && !S.ftInfo.used.length ? 'Those words are too common to search on (they appear in more than 1 question in 20). Add a more specific word.' : 'No questions match these filters.', el('br'), S.ftInfo ? 'Whole words only: "farmer" finds "farmers", but "farm" does not. Try fewer words or remove a filter.' : 'Try fewer words, a different spelling, or remove a filter.', el('br'), !S.ft && $('q').value.trim() ? el('button', { type: 'button', class: 'ghost', onclick: () => { $('ft').checked = true; S.ft = true; run(); } }, 'Search inside the answers too') : null, ' ', el('button', { type: 'button', class: 'ghost', onclick: resetAll }, 'Clear everything'))]));
   const pages = Math.ceil(rows.length / PAGE), pg = $('pager'); pg.replaceChildren();
   if (pages > 1) {
     const add = (label, p, aria) => pg.append(el('button', { type: 'button', 'aria-label': aria || ('Page ' + label), 'aria-current': String(p === S.page), onclick: () => { S.page = p; render(); $('results').scrollIntoView(); } }, label));
@@ -275,7 +311,7 @@ function downloadCSV() {
   for (const r of S.shown) lines.push([HOUSES[S.house].name, S.ministryName[r.m], r.lok || '', r.sess, r.type ? 'Unstarred' : 'Starred', r.qno, `${String(r.date).slice(0, 4)}-${String(r.date).slice(4, 6)}-${String(r.date).slice(6)}`, r.subject, r.asker, r.party, r.tags.map(t => S.schemeName[t]).join('; '), `${base}#${new URLSearchParams(S.house === 'ls' ? { ministry: r.m, ref: refOf(r) } : { house: S.house, ministry: r.m, ref: refOf(r) })}`].map(q).join(','));
   const a = el('a', { href: URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' })), download: S.mp ? `${S.mp}-questions.csv` : `${S.house === 'ls' ? 'lok-sabha' : 'rajya-sabha'}-questions.csv` }); document.body.append(a); a.click(); a.remove();
 }
-function resetAll() { for (const f of FIELDS) $(f).value = f === 'sort' ? 'new' : ''; S.ref = ''; S.mp = ''; fillSchemes(); run(); window.scrollTo({ top: 0 }); }
+function resetAll() { S.ft = false; $('ft').checked = false; for (const f of FIELDS) $(f).value = f === 'sort' ? 'new' : ''; S.ref = ''; S.mp = ''; fillSchemes(); run(); window.scrollTo({ top: 0 }); }
 
 /* ---------- MPs: find a member, see their questions ---------- */
 const mpEntry = () => (S.dir[S.house] || []).find(d => d.id === S.mp);
@@ -335,6 +371,43 @@ function hbars2(data, w) {
     svg.append(svgEl('text', { x: 0, y: y + 14, class: 'lbl big' }, lab.length > 36 ? lab.slice(0, 35) + '…' : lab), svgEl('rect', { x: lw, y: y + 4, width: Math.max(1, bw), height: 12, class: 'bar' }), svgEl('text', { x: lw + 4 + bw, y: y + 14, class: 'val big' }, v)); });
   return svg;
 }
+
+/* ---------- shareable member card (drawn in the browser, 1200 x 675 px, the size Twitter/X shows in full) ---------- */
+function drawMPCard(d, rows) {
+  const W = 1200, H = 675, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const SERIF = 'Georgia, "Times New Roman", serif', SANS = '-apple-system, "Segoe UI", Helvetica, Arial, sans-serif', BG = '#1f4d36', CREAM = '#f8f6f0', SOFT = '#cfe3d6', GOLD = '#e8c872';
+  const fit = (t, w, font, px) => { g.font = `${px}px ${font}`; while (g.measureText(t).width > w && t.length > 4) t = t.slice(0, -2); return t; };
+  g.fillStyle = BG; g.fillRect(0, 0, W, H); g.fillStyle = GOLD; g.fillRect(0, 0, W, 8);
+  g.textBaseline = 'alphabetic'; g.fillStyle = SOFT; g.font = `600 22px ${SANS}`;
+  g.fillText(((S.house === 'ls' ? 'LOK SABHA MEMBER' : 'RAJYA SABHA MEMBER') + (d.p ? '  ·  ' + d.p : '')).toUpperCase(), 60, 70);
+  g.fillStyle = CREAM; let px = 64; g.font = `bold ${px}px ${SERIF}`; while (g.measureText(d.n).width > 1080 && px > 36) { px -= 2; g.font = `bold ${px}px ${SERIF}`; } g.fillText(d.n, 60, 140);
+  const where = S.house === 'ls' ? (d.t && d.t.length ? (() => { const t = d.t[d.t.length - 1]; return `${t[1]}${t[3] ? ', ' + t[3] : ''}  ·  ${d.lk.length > 1 ? d.lk.map(ord).join(', ') : ord(d.lk[0])} Lok Sabha`; })() : `${d.lk.map(ord).join(', ')} Lok Sabha`) : `Rajya Sabha  ·  ${String(d.f).slice(0, 4)} to ${String(d.l).slice(0, 4)}`;
+  g.fillStyle = SOFT; g.font = `26px ${SANS}`; g.fillText(fit(where, 1080, SANS, 26), 60, 184);
+  g.fillStyle = GOLD; g.font = `bold 120px ${SERIF}`; g.fillText(fmt(d.q), 60, 330);
+  g.fillStyle = CREAM; g.font = `26px ${SANS}`; g.fillText('questions asked in Parliament', 60, 372);
+  g.fillStyle = SOFT; g.font = `20px ${SANS}`; g.fillText(`${fmtDate(d.f)} to ${fmtDate(d.l)}`, 60, 404); g.fillText('alone or with other members', 60, 430);
+  const yc = {}; for (const r of rows) { const y = String(r.date).slice(0, 4); yc[y] = (yc[y] || 0) + 1; }
+  const ys = Object.keys(yc).sort(), y0 = +ys[0], y1 = +ys[ys.length - 1], span = []; for (let y = y0; y <= y1; y++) span.push([String(y), yc[y] || 0]);
+  const bx = 60, bw = 480, by = 590, bh = 110, mx = Math.max(...span.map(x => x[1]), 1), step = bw / span.length;
+  g.fillStyle = SOFT; g.font = `16px ${SANS}`; g.fillText('Questions per year', bx, by - bh - 12);
+  span.forEach(([y, v], i) => { const h = Math.max(2, (bh - 6) * v / mx); g.fillStyle = GOLD; g.fillRect(bx + i * step + step * 0.12, by - h, step * 0.76, h);
+    if (span.length <= 14 || i % 2 === 0) { g.fillStyle = SOFT; g.font = `14px ${SANS}`; g.textAlign = 'center'; g.fillText(y.slice(2), bx + i * step + step / 2, by + 20); g.textAlign = 'left'; } });
+  const mc = {}; for (const r of rows) mc[r.m] = (mc[r.m] || 0) + 1;
+  const top = Object.entries(mc).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([m, n]) => [S.ministryName[m] || m, n]), tm = Math.max(...top.map(x => x[1]), 1);
+  g.fillStyle = SOFT; g.font = `600 18px ${SANS}`; g.fillText('MINISTRIES ASKED MOST', 640, 240);
+  top.forEach(([lab, n], i) => { const y = 280 + i * 52; g.fillStyle = CREAM; g.font = `20px ${SANS}`; g.fillText(fit(lab, 420, SANS, 20), 640, y);
+    g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(640, y + 8, 500, 10); g.fillStyle = GOLD; g.fillRect(640, y + 8, Math.max(4, 500 * n / tm), 10);
+    g.fillStyle = SOFT; g.font = `18px ${SANS}`; g.textAlign = 'right'; g.fillText(fmt(n), 1140, y); g.textAlign = 'left'; });
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(60, 626, 1080, 1);
+  g.fillStyle = SOFT; g.font = `17px ${SANS}`; g.fillText('parliament-questions.pages.dev  ·  Source: sansad.in (Lok Sabha and Rajya Sabha question records)', 60, 654);
+  return c;
+}
+function cardButtons(d, rows) {
+  const save = el('button', { type: 'button', class: 'ghost' }, 'Download card image (PNG)'), copy = el('button', { type: 'button', class: 'ghost' }, 'Copy link to this member');
+  save.addEventListener('click', () => { drawMPCard(d, rows).toBlob(b => { const a = el('a', { href: URL.createObjectURL(b), download: `${d.id}-parliament-questions.png` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); });
+  copy.addEventListener('click', async () => { writeHash(); try { await navigator.clipboard.writeText(location.href); copy.textContent = 'Link copied'; setTimeout(() => copy.textContent = 'Copy link to this member', 1600); } catch (_) { copy.textContent = 'Copy failed'; } });
+  return el('div', { class: 'tools' }, save, copy);
+}
 function renderMPCard() {
   const box = $('mpcard'), d = S.mp ? mpEntry() : null; if (!d) { box.hidden = true; return; }
   const rows = S.mpRows[S.house + ':' + S.mp] || [], mc = {}; for (const r of rows) mc[r.m] = (mc[r.m] || 0) + 1;
@@ -346,6 +419,7 @@ function renderMPCard() {
   if (d.dn) kids.push(el('p', { class: 'mpaka' }, 'Two members of the same Lok Sabha share this name, so their questions may be combined on this page.'));
   if (d.x) kids.push(el('p', { class: 'mpline' }, (S.house === 'ls' ? 'The Rajya Sabha records have a member with the same name: ' : 'The Lok Sabha records have a member with the same name: '), el('button', { type: 'button', class: 'linkbtn', onclick: () => openMP(S.house === 'ls' ? 'rs' : 'ls', d.x[0]) }, d.x[1]), '.'));
   if (top.length) kids.push(el('figure', { class: 'mpmins' }, el('figcaption', { text: 'Ministries asked most' }), hbars2(top, 560)));
+  if (rows.length) kids.push(cardButtons(d, rows));
   box.replaceChildren(...kids); box.hidden = false;
 }
 function renderMPBrowse() {
@@ -393,6 +467,7 @@ async function init() {
   $('searchform').addEventListener('submit', e => { e.preventDefault(); S.ref = ''; run(); });
   let timer; $('q').addEventListener('input', () => { clearTimeout(timer); S.ref = ''; timer = setTimeout(run, 250); });
   for (const f of FIELDS.filter(f => f !== 'q')) $(f).addEventListener('change', () => { S.ref = ''; if (f === 'ministry') { fillSchemes(); $('scheme').value = ''; } run(); });
+  $('ft').addEventListener('change', e => { S.ft = e.target.checked; S.ref = ''; run(); });
   $('reset').addEventListener('click', resetAll); $('csv').addEventListener('click', downloadCSV);
   $('copylink').addEventListener('click', async e => { writeHash(); try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy link', 1500); } catch (_) {} });
   const top = $('totop'); window.addEventListener('scroll', () => { top.hidden = window.scrollY < 700 || $('landing').hidden === false; }, { passive: true });

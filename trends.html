@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the questions changed · Parliament Questions Repository</title>
+<meta name="description" content="What MPs from each state ask about, and how that moved across the 16th, 17th and 18th Lok Sabha. By Piyush Zaware.">
+<meta name="author" content="Piyush Zaware">
+<meta name="theme-color" content="#1f4d36">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231f4d36'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='bold' text-anchor='middle' fill='%23f8f6f0'%3EP%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=20261211c">
+</head>
+<body class="trendspage">
+<header class="mast">
+  <div class="wrap">
+    <div class="dateline">
+      <span>Lok Sabha · 16th to 18th · July 2014 to the latest record (currently April 2026)</span>
+      <span class="author-top">By <b>Piyush Zaware</b></span>
+    </div>
+    <h1>How the questions changed</h1>
+    <p class="tagline">What MPs from a state ask about, and how that moved from the 16th to the 17th to the 18th Lok Sabha.</p>
+    <p class="byline"><a href="index.html">&larr; Back to the questions</a> · <a href="map.html">The map</a></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="mapctl" aria-label="Choose what to show">
+    <div class="row">
+      <label class="field wide"><span>State (where the asking MP was elected)</span><select id="state"></select></label>
+      <label class="field"><span>Show</span><select id="measure"><option value="share">Share of the state's questions</option><option value="count">Number of questions</option></select></label>
+      <label class="field"><span>Order by</span><select id="order"><option value="move">Biggest change</option><option value="size">Largest share</option></select></label>
+    </div>
+    <p id="trnote" class="viewnote"></p>
+    <p class="sub"><span class="swatch"></span> Dark bar: the state. <span class="tickkey"></span> Red tick: the same ministry's share of all Lok Sabha questions in that term.</p>
+  </section>
+
+  <section id="movers" class="movers" aria-label="Biggest risers and fallers"></section>
+  <section id="grid" class="trgrid" aria-label="Ministry by ministry"></section>
+
+  <section class="about mapabout">
+    <h2>How to read this</h2>
+    <p>Each panel is one ministry. The three bars are the 16th (July 2014 to 2019), 17th (2019 to 2024) and 18th Lok Sabha (June 2024 to the latest record). The tick on each bar is the same ministry's share of all Lok Sabha questions in that term, so you can see whether the state sits above or below the country. A question counts for a state when an MP elected from that state asked it; a question put by MPs of two states counts once for each.</p>
+    <p>The 18th Lok Sabha is not finished, so its bars rest on about two years of questions. Shares are used rather than counts for that reason. A faded bar means the state has fewer than 300 questions in that term, and its share can move a lot on a handful of questions. Where a ministry did not exist in a term (for example before it was created or after a merger), the panel says so instead of showing zero.</p>
+    <p>Ministries are named as in the source records, with the renamings the repository could trace merged into them. Splits and mergers of departments (communications and information technology in particular) can still look like a rise or a fall, so check a surprising move in the questions themselves. This shows who asks, not what is happening on the ground, and a change in share can come from the mix of members as much as from a change in concern.</p>
+  </section>
+</main>
+<button id="totop" class="totop" type="button" hidden>&uarr; Top</button>
+<footer class="foot">
+  <div class="wrap">
+    <p class="made">Built and maintained by <b>Piyush Zaware</b>. <a href="index.html">Back to the questions</a>.</p>
+    <p>Questions: <a href="https://sansad.in" target="_blank" rel="noopener">Lok Sabha question records on sansad.in</a> and the <a href="https://huggingface.co/datasets/opensansad/lok-sabha-qa" target="_blank" rel="noopener">OpenSansad Lok Sabha Q&amp;A dataset</a> (CC BY 4.0). Each MP's state comes from the Lok Sabha member lists and the official winners lists. Found a mistake? <a href="https://github.com/pzaware19/parliament-questions/issues" target="_blank" rel="noopener">Tell me on GitHub</a>.</p>
+  </div>
+</footer>
+<script src="trends.js?v=20261211c"></script>
+</body>
+</html>

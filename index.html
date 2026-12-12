@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parliament Questions Repository</title>
-<meta name="description" content="Questions put to the government in the Lok Sabha (from 2015) and the Rajya Sabha (1995 to 2025), with the minister's answer. Searchable by ministry, scheme, MP, party and year. By Piyush Zaware.">
+<meta name="description" content="Questions put to the government in the Lok Sabha (from 2014) and the Rajya Sabha (1995 to 2025), with the minister's answer. Searchable by ministry, scheme, MP, party and year. By Piyush Zaware.">
 <meta name="author" content="Piyush Zaware">
 <meta name="theme-color" content="#1f4d36">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231f4d36'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' font-weight='bold' text-anchor='middle' fill='%23f7f5ef'%3EQ%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261211b">
+<link rel="stylesheet" href="style.css?v=20261211c">
 </head>
 <body>
 <a class="skip" href="#results">Skip to results</a>
@@ -31,8 +31,9 @@
       <input id="q" type="search" placeholder="Search, for example: PMAY Maharashtra, unemployment, metro Pune" autocomplete="off">
       <button type="submit">Search</button>
     </form>
+    <label class="ftopt"><input type="checkbox" id="ft"> Also search inside the full question and answer text <span class="sub">(whole words, for example <i>stubble</i> or <i>bamboo</i>)</span></label>
     <p class="try" id="try"></p>
-    <p class="maplink">New: <a href="map.html">a map of where the questions come from</a>, and which ministries each region keeps returning to.</p>
+    <p class="maplink">New: <a href="map.html">a map of where the questions come from</a>, and which ministries each region keeps returning to; <a href="trends.html">how what each state asks about changed</a> from the 16th to the 18th Lok Sabha.</p>
     <div class="mpfind" id="mpfind">
       <label for="mpq">Find your MP</label>
       <div class="mpwrap">
@@ -90,7 +91,7 @@
     <div class="about">
       <p>Parliamentary questions are one of the few places where a minister has to answer in writing, on the record. The questions and answers are public, but they sit in tens of thousands of separate PDFs on the Lok Sabha website. This puts them in one place you can search.</p>
       <p><b>Starred</b> questions are answered orally in the House, with follow-ups. <b>Unstarred</b> questions get a written answer. Both are included. Pick a ministry, narrow by scheme, year or party, and open any question to read the reply. Click a scheme tag on a question to see every question on that scheme.</p>
-      <p>Search looks at the subject, the asker, the party, the scheme tags and the opening and key names of each question. It does not search inside answers.</p>
+      <p>Search looks at the subject, the asker, the party, the scheme tags and the opening and key names of each question. Tick <b>Also search inside the full question and answer text</b> to search every word of the question and of the minister's reply. That option matches whole words only, ignores words found in more than 1 question in 20 (such as <i>government</i> or <i>details</i>), and finds every word you type, in any order.</p>
     </div>
   </section>
 
@@ -111,12 +112,12 @@
   <div class="wrap">
     <p class="made">Built and maintained by <b>Piyush Zaware</b>.</p>
     <p>Found a mistake or a question that is missing? <a href="https://github.com/pzaware19/parliament-questions/issues" target="_blank" rel="noopener">Tell me on GitHub</a>.</p>
-    <p><b>Where the data comes from.</b> Lok Sabha questions and answers: the <a href="https://huggingface.co/datasets/opensansad/lok-sabha-qa" target="_blank" rel="noopener">OpenSansad Lok Sabha Q&amp;A dataset</a> by Sammit Jain (licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), which was built from the Lok Sabha Secretariat's records on <a href="https://sansad.in" target="_blank" rel="noopener">sansad.in</a>: 16th Lok Sabha (from July 2015) to the 18th (up to the latest record, currently April 2026). Rajya Sabha questions: the Hugging Face dataset <a href="https://huggingface.co/datasets/anudit/rajyasabha-qa" target="_blank" rel="noopener">anudit/rajyasabha-qa</a> (MIT licence), July 1995 to April 2025. Its page does not say where the records were collected from. I cleaned, merged, grouped and tagged both; I did not write or change the questions and answers. The cleaned MP identities (one ID per member across spellings), the ministry renaming map and the scheme tags are published as an <a href="https://huggingface.co/datasets/ZPiyush/parliament-questions-annotations" target="_blank" rel="noopener">open dataset</a> (CC BY 4.0, no question text, keyed to the source records) that you can cite.</p>
+    <p><b>Where the data comes from.</b> Lok Sabha questions and answers: the <a href="https://huggingface.co/datasets/opensansad/lok-sabha-qa" target="_blank" rel="noopener">OpenSansad Lok Sabha Q&amp;A dataset</a> by Sammit Jain (licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>), which was built from the Lok Sabha Secretariat's records on <a href="https://sansad.in" target="_blank" rel="noopener">sansad.in</a>: 16th Lok Sabha (from July 2014) to the 18th (up to the latest record, currently April 2026). Rajya Sabha questions: the Hugging Face dataset <a href="https://huggingface.co/datasets/anudit/rajyasabha-qa" target="_blank" rel="noopener">anudit/rajyasabha-qa</a> (MIT licence), July 1995 to April 2025. Its page does not say where the records were collected from. I cleaned, merged, grouped and tagged both; I did not write or change the questions and answers. The cleaned MP identities (one ID per member across spellings), the ministry renaming map and the scheme tags are published as an <a href="https://huggingface.co/datasets/ZPiyush/parliament-questions-annotations" target="_blank" rel="noopener">open dataset</a> (CC BY 4.0, no question text, keyed to the source records) that you can cite.</p>
     <p><b>Limits.</b> This is an independent archive, not an official Government of India or Parliament website. The text was extracted automatically from PDFs, so spelling and scanning errors from the originals remain. Data tables and annexures are replaced by a note (open the linked PDF for Lok Sabha ones), and answers longer than 1,200 words are cut. Check any figure against the official record before you quote it.</p>
     <p>Ministries are grouped under their current name: questions to Human Resource Development appear under Education, and Urban Development under Housing and Urban Affairs. The original label is shown on each question. Scheme tags come from a keyword list and mark a question that mentions the scheme, so a question can carry more than one tag and a few may be missed. Party comes from matching the asker's name to member lists; where no match was found it is left blank. Rajya Sabha ministry names are grouped the same way; earlier ministries with no clear successor (for example Surface Transport) stay as their own entries.</p>
     <p><b>Members.</b> The different spellings of an MP's name (Supriya Sule, Supriya Sadanand Sule, SMT. SUPRIYA SULE) are combined by matching rules, and a name that could belong to two people is left separate rather than guessed. Constituency and party come from the Lok Sabha member lists and the official winners lists, so a member who joined in a by-election can be missing a constituency, and members who asked no question are not listed. The Rajya Sabha records give no state. If two names are wrongly joined or split, <a href="https://github.com/pzaware19/parliament-questions/issues" target="_blank" rel="noopener">tell me on GitHub</a>.</p>
   </div>
 </footer>
-<script src="app.js?v=20261211b"></script>
+<script src="app.js?v=20261211c"></script>
 </body>
 </html>
